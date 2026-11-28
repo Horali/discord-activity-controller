@@ -2,11 +2,12 @@
 
 One Windows tray app that picks which Discord activity card shows on the profile.
 It has an on/off switch for each source and a drag-and-drop priority list.
-Read `PLAN.md` first. Phase 1 (the controller core) is built. Phase 0 live tests are skipped for now. Next: Phase 2.
+Read `PLAN.md` first. Phase 1 (controller core) and Phase 2 (projects check in) are built.
+Phase 0 live tests are skipped for now. Next: a live run with all 3 projects, then Phase 3.
 
 ## Active tasks
 
-- Phase 0 + Phase 1 build: `handoffs/phase0-phase1-build.md`
+- Phase 2, connect the projects: `handoffs/phase2-connect-projects.md`
 
 ## Key facts
 
@@ -14,6 +15,17 @@ Read `PLAN.md` first. Phase 1 (the controller core) is built. Phase 0 live tests
 - Sources: 3 custom card projects (below) + Discord sources (Spotify, detected games).
 - The controller cannot hide Spotify or detected games. Only Discord settings can.
 - Picked design: the "traffic light" (PLAN.md section 4). Projects keep their own Discord link and ask for green or red.
+
+## Decisions and lessons (keep)
+
+- Clean change: the new winner gets green when every other reachable source says `showing: false`, or after 3 s.
+- The first check-in sets a source's online state at once. Later changes need 3 s stable.
+- The server refuses requests with an `Origin` header (web pages) and non-JSON bodies.
+- Lights in the projects: `wait` (no answer yet) and `red` hide the card; `green` and `none` (no controller) show it.
+- The controller switch does not write a project's own switch yet (CLI pause, Horaya). Two-way sync is Phase 5.
+- Start at login is set only when the app is packaged. `DAC_DATA_DIR` is a test-only settings folder.
+- `npm install` here skips Electron's download. Fix: `node node_modules/electron/install.js`.
+- Phase 0 is skipped: run `docs/phase0-test-evening.md` if a card change looks wrong, then tune `handoffMs`.
 
 ## Related projects
 

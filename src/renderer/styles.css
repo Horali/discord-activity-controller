@@ -103,7 +103,7 @@ h2 {
 .handle { cursor: grab; color: var(--faint); font-size: 16px; padding: 0 2px; }
 .rank { width: 16px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
-.status { display: flex; align-items: center; gap: 6px; width: 120px; color: var(--muted); font-size: 13px; }
+.status { display: flex; align-items: center; gap: 6px; width: 112px; flex: none; color: var(--muted); font-size: 13px; }
 .status .d { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex: none; }
 .status.showing { color: var(--text); }
 .status.showing .d { background: var(--green); }
@@ -135,3 +135,29 @@ body.panel h2 { margin: 0 0 8px; }
 body.panel .now { background: none; padding: 0; margin: 0; min-height: 0; }
 body.panel .avatar { width: 52px; height: 52px; }
 body.panel .hint { position: absolute; right: 12px; top: 12px; font-size: 11px; color: var(--faint); }
+
+/* phase 3 + 4 */
+.name .tag {
+  margin-left: 6px; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 600;
+  background: var(--bar); color: var(--muted); vertical-align: 1px;
+}
+.name .tag.pin { background: rgba(88, 101, 242, 0.25); color: var(--text); }
+.start {
+  background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: 3px 10px;
+  font: 600 12px "Segoe UI", system-ui, sans-serif; cursor: pointer;
+}
+.start:disabled { opacity: 0.6; cursor: default; }
+.hint { color: var(--faint); font-size: 12px; margin: 10px 2px 16px; }
+.add h2 { margin-top: 0; }
+.add-row { display: flex; gap: 6px; }
+.add input {
+  flex: 1; min-width: 0; background: var(--bar); color: var(--text); border: 1px solid transparent;
+  border-radius: 4px; padding: 6px 8px; font: 13px "Segoe UI", system-ui, sans-serif;
+}
+.add input:focus { outline: none; border-color: var(--accent); }
+.add input, .add button { user-select: text; }
+.add button {
+  background: var(--row-hover); color: var(--text); border: 0; border-radius: 4px; padding: 6px 12px;
+  font: 600 13px "Segoe UI", system-ui, sans-serif; cursor: pointer;
+}
+.add button:hover { background: var(--accent); }

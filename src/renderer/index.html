@@ -14,6 +14,17 @@
       <div class="now" id="now"></div>
       <h2>Priority (drag to change)</h2>
       <ul class="list" id="list"></ul>
+      <p class="hint">Right-click a row to pin it, to start it, or to set "idle cards wait".
+        Off for Spotify and games means: it never wins. To hide it fully, use Discord settings.</p>
+      <form class="add" id="addGame">
+        <h2>Add a game</h2>
+        <div class="add-row">
+          <input id="gameName" placeholder="Name, e.g. Honkai Star Rail" maxlength="64" required />
+          <input id="gameExe" placeholder="Program, e.g. StarRail.exe" maxlength="68" required />
+          <button type="submit">Add</button>
+        </div>
+        <p class="hint" id="addMsg"></p>
+      </form>
     </main>
     <script src="../../node_modules/sortablejs/Sortable.min.js"></script>
     <script src="common.js"></script>

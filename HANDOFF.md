@@ -3,11 +3,11 @@
 One Windows tray app that picks which Discord activity card shows on the profile.
 It has an on/off switch for each source and a drag-and-drop priority list.
 Read `PLAN.md` first. Phases 1-4 are built and run live (it starts at login).
-Phase 0 live tests are skipped for now. Phase 5 (phone control, two-way switches) is built; it waits for the Horaya deploy.
+Phases 1-5 are built and live. Phase 0 live tests are skipped for now.
 
 ## Active tasks
 
-- Phase 5, phone control: `handoffs/phase5-phone-control.md`
+- (none)
 
 ## Key facts
 
@@ -22,7 +22,13 @@ Phase 0 live tests are skipped for now. Phase 5 (phone control, two-way switches
 - The first check-in sets a source's online state at once. Later changes need 3 s stable.
 - The server refuses requests with an `Origin` header (web pages) and non-JSON bodies.
 - Lights in the projects: `wait` (no answer yet) and `red` hide the card; `green` and `none` (no controller) show it.
-- Two-way switches (Phase 5): only sources with `switchWrite`. "Last change wins"; see the Phase 5 task file.
+- Phone: Horaya `/activity` (repo DiscordBot, `activity.py`). Sync every 15 s; Horaya says offline after 45 s.
+- Two-way switches only for sources with `switchWrite` (claude-code: CLI `pause 8760h`/`resume`, mystar: `horaya`).
+  MLBB has no own switch: adopting its "on" would undo a controller "off".
+- claude-code: a change of `ownSwitch` in the check-in wins; 60 s echo window after our own write.
+  mystar: Horaya's `at` (server time of the last power change) wins; a failed set is sent again on the next sync.
+- claude-rpc pause file: `%TEMP%\claude-rpc\pause.json`. A test instance with its own TEMP does not touch it.
+- Horaya deploy: Wispbyte server `horaya-backup` (it is the main bot). Push, then Restart. Secrets only in its `.env`.
 - Phone control needs `%APPDATA%\DiscordActivityController\horaya.json` (never in git). Without it, no sync.
 - Start at login: Run key with electron.exe + the repo path + `--hidden` (not packaged). Not set when `DAC_DATA_DIR` is set.
 - Test runs next to the live app: set `DAC_DATA_DIR`, `DAC_PORT=47401`, `DAC_DEBUG_PORT` and use `--url` on fake sources.

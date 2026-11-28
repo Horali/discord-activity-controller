@@ -6,7 +6,6 @@ Read `PLAN.md` first. Phase 1 (the controller core) is built. Phase 0 waits for 
 
 ## Active tasks
 
-- Plan review and first build plan: `handoffs/controller-plan.md`
 - Phase 0 + Phase 1 build: `handoffs/phase0-phase1-build.md`
 
 ## Key facts

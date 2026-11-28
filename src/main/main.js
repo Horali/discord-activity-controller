@@ -13,6 +13,7 @@ app.setPath('userData', DATA_DIR);
 const { Controller } = require('../core/controller');
 const { loadSettings, saveSettings, ensureDiscordDefaults } = require('../core/settings');
 const { createCheckinServer } = require('../core/server');
+const { createHorayaSync, readHorayaConfig } = require('../core/horaya');
 const { createDiscordWatch } = require('./discord-watch');
 const { createProcessScan } = require('./process-scan');
 const { trayIcon } = require('./icons');
@@ -20,6 +21,8 @@ const { trayIcon } = require('./icons');
 const PANEL_MS = 8000;
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+const HORAYA_FILE = path.join(DATA_DIR, 'horaya.json'); // { url, activityKey, mystarKey }: local only, never in git
+const LOG_FILE = path.join(DATA_DIR, 'controller.log');
 
 const argv = process.argv;
 const flag = (name) => argv.includes(name);
@@ -33,7 +36,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(start);
 }
 
-let controller, tray, full, panel, watch;
+let controller, tray, full, panel, watch, horaya, horayaConfig;
 let quitting = false;
 let panelTimer = null;
 let discordOpen = false;
@@ -50,7 +53,13 @@ function start() {
   app.setAppUserModelId('DiscordActivityController');
   const settings = loadSettings(SETTINGS_FILE);
   const seeded = ensureDiscordDefaults(settings) | seedStartCommands(settings);
-  controller = new Controller({ settings });
+  try {
+    horayaConfig = readHorayaConfig(fs.readFileSync(HORAYA_FILE, 'utf8'));
+  } catch {
+    horayaConfig = null;
+  }
+  controller = new Controller({ settings, twoWay: twoWayMode });
+  controller.on('ownwrite', ({ id, on }) => writeOwnSwitch(id, on));
   if (seeded) saveSettings(SETTINGS_FILE, settings);
 
   let saveTimer = null;
@@ -68,6 +77,12 @@ function start() {
     .catch((err) => controller.setServerError(err.code || 'ERROR'));
 
   applyLoginItem();
+
+  // Phone control through Horaya (only with horaya.json).
+  if (horayaConfig) {
+    horaya = createHorayaSync({ config: horayaConfig, controller, getState: stateForUi, log: logLine });
+    horaya.start();
+  }
 
   tray = new Tray(trayIcon('grey'));
   tray.on('click', () => openFull());
@@ -162,6 +177,17 @@ function seedStartCommands(settings) {
     'claude-code': { cwd: path.join(os.homedir(), 'PROJECTS', 'DiscordCustomActivity'), command: 'node src/cli.js start' },
   };
   let changed = false;
+  // Two-way switches: claude-rpc pause / resume (a year = "off until I turn it on"), My Star through Horaya.
+  const writes = {
+    'claude-code': { on: 'node src/cli.js resume', off: 'node src/cli.js pause 8760h' },
+    mystar: 'horaya',
+  };
+  for (const [id, w] of Object.entries(writes)) {
+    const src = settings.sources[id];
+    if (!src || src.switchWrite !== undefined) continue;
+    src.switchWrite = w;
+    changed = true;
+  }
   for (const [id, k] of Object.entries(known)) {
     const src = settings.sources[id];
     if (!src || src.startCommand) continue;
@@ -171,6 +197,43 @@ function seedStartCommands(settings) {
     changed = true;
   }
   return changed;
+}
+
+// --- two-way switches (PLAN.md 5) -------------------------------------------
+
+function logLine(text) {
+  try {
+    fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} ${text}
+`);
+  } catch {}
+}
+
+// 'local': the project reports its switch in the check-in and we write it with a command.
+// 'remote': Horaya keeps the switch (My Star). null: no two-way switch.
+function twoWayMode(id, src) {
+  const w = src?.switchWrite;
+  if (w === 'horaya') return horayaConfig?.mystarKey ? 'remote' : null;
+  if (w && typeof w.on === 'string' && typeof w.off === 'string') return 'local';
+  return null;
+}
+
+function writeOwnSwitch(id, on) {
+  const src = controller.settings.sources[id];
+  const w = src?.switchWrite;
+  logLine(`switch write ${id} ${on ? 'on' : 'off'}`);
+  if (w === 'horaya') {
+    horaya?.setMystar(on);
+    return;
+  }
+  const command = on ? w?.on : w?.off;
+  if (typeof command !== 'string') return;
+  try {
+    const child = spawn(command, { shell: true, windowsHide: true, stdio: 'ignore', cwd: src.startCwd || undefined });
+    child.on('error', (err) => logLine(`switch write ${id} failed: ${err.message}`));
+    child.on('exit', (code) => code && logLine(`switch write ${id} exit ${code}`));
+  } catch (err) {
+    logLine(`switch write ${id} failed: ${err.message}`);
+  }
 }
 
 // Runs a source's start command from the local settings file, hidden and detached.

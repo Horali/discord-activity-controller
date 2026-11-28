@@ -1,6 +1,6 @@
-# Discord Activity Controller: plan (draft 1)
+# Discord Activity Controller: plan (draft 2)
 
-Status: rough plan for review. Nothing is built yet.
+Status: plan with your answers (section 12). One question is open. Nothing is built yet.
 Updated: 2026-11-28
 
 ## 1. The problem
@@ -56,6 +56,20 @@ To hide Spotify fully, turn it off in Discord: Settings > Connections > Spotify 
 
 Forum reports say that a running game takes the status line before Spotify.
 Nobody knows what Discord shows when a detected game and a custom card are both on. Phase 0 tests this.
+If a custom card takes the status line before Spotify, then "off" for Spotify already hides it there while a card shows.
+
+### 3.1 Why the app does not copy Discord's own settings call
+
+Idea: record the network call that Discord sends when you switch Spotify or game sharing off, and send the same call from the app.
+
+The app will not do this:
+
+- That call works only with your **user token** in it. The token is the key to your full Discord account.
+- A program that uses your user token is a self-bot. Discord's terms forbid it, and Discord can ban the account.
+- The app must keep the token in a file. Malware that reads this file can take over your account.
+- Your 3 projects already have the rule "never use a user token".
+
+So Spotify and game sharing stay a Discord setting that you change by hand.
 
 ## 4. How it works: the traffic light
 
@@ -93,10 +107,12 @@ Only one project gets green at a time: the winner.
 
 1. Remove the sources that are off.
 2. Remove the sources that are offline.
-3. The highest source that is left is the winner.
-4. The winner gets green. All other custom sources get red.
-5. If the winner is a Discord source, all custom sources get red. Discord then shows the Discord source.
-6. If no source is left, all custom sources get red. Your profile shows nothing (or a default card, see section 9).
+3. If a pinned source is left, it is the winner (see section 9).
+4. Sources with "idle cards wait" on, and that are idle now, move below all other sources (see section 9).
+5. Else, the highest source that is left is the winner.
+6. The winner gets green. All other custom sources get red.
+7. If the winner is a Discord source, all custom sources get red. Discord then shows the Discord source.
+8. If no source is left, all custom sources get red. Your profile shows nothing.
 
 Examples, with the list `1 Mobile Legends, 2 My Star, 3 Claude Code, 4 Spotify`:
 
@@ -141,7 +157,7 @@ When you change it in one place, the other place changes too.
 | Source | Its own switch today | Plan |
 |---|---|---|
 | Claude Code | `claude-rpc pause` / `resume` (a pause file) | Two-way. The controller writes or removes the pause file. A pause from the CLI shows "off" in the controller. |
-| My Star | Horaya's `/mystar power:on` / `power:off` (on the bot server) | First: the controller shows Horaya's state, and both must be on. Later: two-way, if Horaya gets a "set" call. See question 2. |
+| My Star | Horaya's `/mystar power:on` / `power:off` (on the bot server) | Two-way. `/mystar` stays on your phone. Horaya gets a new "set" call, and the controller switch uses it. Until Phase 5: the controller shows Horaya's state, and both must be on. |
 | Mobile Legends | No switch. The card shows while MLBB runs. | The controller switch becomes its switch. |
 | Spotify, games | Discord settings only | "Off" means "never wins" (see section 3). |
 
@@ -206,6 +222,7 @@ Each custom source sends a check-in every 2 seconds, and at once after a change:
   "name": "My Star",
   "ownSwitch": "on",     // the project's own switch
   "online": true,        // it has a card to show now
+  "idle": false,         // it is online, but nothing happens (used by "idle cards wait")
   "showing": false,      // its card is on Discord now
   "preview": {           // only for the controller window
     "headline": "Playing with my_star",
@@ -245,14 +262,35 @@ All changes are small. Each project still works alone.
   This repo is a fork, so keep the change in one new small file. Upstream merges then stay easy.
 - **MlbbCustomActivity** (`mlbb_presence/sender.py`): in `push()`, check the light. Red sends `rpc.clear()`.
 
-## 9. Ideas to make it better (your call)
+## 9. Extras (your answers)
 
-- **Pin for 1 hour:** right-click a row and click "Pin". It wins for 1 hour, then the normal order comes back. Good for a stream or a call.
-- **Idle cards wait:** a source can say "I am idle" (for example Claude Code when you do not work).
-  An idle source ranks below all active sources. Then an idle Claude Code card does not hide Spotify.
-- **Default card:** one card that shows when nothing else is online.
-- **Start missing programs:** when a project does not run, its row shows a "Start" button.
-- **Phone switch:** later, Horaya can switch the controller from your phone.
+- **Pin (yes):** right-click a row and click "Pin for 1 hour". It wins for 1 hour, then the normal order comes back.
+  Only one source can have a pin. "Unpin" stops it early.
+- **Idle cards wait (yes, off by default):** each row has its own "idle cards wait" setting, and it is off for all rows.
+  When you turn it on for a row, and that source says "I am idle", the source moves below all other sources.
+  Example: turn it on for Claude Code. Then an idle Claude Code card does not hide Spotify.
+- **Default card (later):** one card for when nothing else is online. For now, the profile shows nothing.
+- **Start missing programs (yes):** when a project does not run, its row shows a "Start" button.
+  Each source in the settings has a start command (for example `node src/cli.js start`).
+- **Phone control (yes):** see section 9.1.
+
+### 9.1 Phone control (my design)
+
+Horaya gets one new command, `/activity`. Only you can use it. It works like `/mystar`:
+
+- `/activity` with no options: the list in priority order, the status of each row, and what shows now.
+- `/activity source:<name> power:on` or `power:off`: turn a source on or off.
+- `/activity source:<name> pin:1h` or `pin:off`: pin or unpin a source.
+- `/activity source:<name> move:top`, `move:up` or `move:down`: change the rank.
+
+How it connects:
+
+1. The controller sends its list to Horaya every 15 seconds (a new web route, with a secret key).
+2. A change from `/activity` waits on Horaya.
+3. The controller collects the change on its next visit and applies it. A change takes up to 15 seconds.
+
+`/mystar` stays as it is. It changes the same My Star switch that the controller shows.
+If the PC is off, `/activity` says "the controller is offline" and shows the last list.
 
 ## 10. Tech choice (my call)
 
@@ -281,14 +319,24 @@ The results decide the details of sections 3 and 4.3.
 
 **Phase 3: Discord sources.** Spotify, and games by program name.
 
-**Phase 4: extras.** Pick from section 9.
+**Phase 4: extras.** Pin, idle cards wait, start missing programs.
 
-## 12. Questions for you
+**Phase 5: phone control.** Horaya `/activity`, and the two-way My Star switch through Horaya's new "set" call.
+This phase changes the Horaya repo (`C:\Users\child\PROJECTS\DiscordBot`, GitHub `Horali/Horaya-Bot`).
 
-1. When Discord opens: open the full window, a small panel that hides after 8 seconds, or the tray icon only?
-2. My Star: do you still want `/mystar` from your phone? If yes, Horaya needs a small change for two-way.
-3. Spotify and games: is "off = never wins" OK? A true hide needs a Discord setting that you change by hand.
-4. When nothing is online: show nothing, or a default card?
+## 12. Your answers
+
+1. **When Discord opens:** still open. The 3 choices are below this list.
+2. **My Star:** keep `/mystar` on the phone. Two-way through Horaya (section 5).
+3. **Spotify and games:** "off = never wins" is OK. The network-log idea is not safe (section 3.1).
+4. **When nothing is online:** show nothing. A default card comes later.
+5. **Extras:** pin, idle cards wait (off by default), start missing programs, phone control. All yes (section 9).
+
+Question 1 asks what you see on the screen when Discord opens:
+
+- **Full window:** the full controller window opens every time. You close it by hand.
+- **Small panel:** a small box opens near the clock. It shows what is on your profile now. It closes by itself after 8 seconds if you do not touch it.
+- **Tray only:** nothing opens. You click the tray icon when you want the window.
 
 ## 13. Left to the builder
 

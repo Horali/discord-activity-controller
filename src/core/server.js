@@ -6,7 +6,7 @@ const ID_RE = /^[a-z0-9_-]{1,32}$/;
 
 function send(res, code, obj) {
   const text = JSON.stringify(obj);
-  res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(text);
 }
 

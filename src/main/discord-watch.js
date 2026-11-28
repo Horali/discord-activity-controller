@@ -3,7 +3,8 @@ const { EventEmitter } = require('node:events');
 const { execFile } = require('node:child_process');
 
 function isDiscordRunning(tasklistOutput) {
-  return /^discord\.exe\s/im.test(tasklistOutput || '');
+  // Plain tasklist output, or CSV output ("Discord.exe","2200",...).
+  return /^"?discord\.exe["\s]/im.test(tasklistOutput || '');
 }
 
 function tasklist() {

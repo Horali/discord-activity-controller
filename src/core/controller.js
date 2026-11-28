@@ -1,0 +1,182 @@
+// The controller: keeps the state of each source, runs the rule (4.2)
+// and makes a clean change of winner (4.3). No Electron here.
+const { EventEmitter } = require('node:events');
+const { pickWinner } = require('./rules');
+
+const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+function cleanPreview(p) {
+  if (!p || typeof p !== 'object') return null;
+  return {
+    headline: str(p.headline, 128),
+    details: str(p.details, 128),
+    state: str(p.state, 128),
+    image: /^https:\/\//.test(p.image ?? '') ? str(p.image, 512) : '',
+  };
+}
+
+class Controller extends EventEmitter {
+  constructor({ settings, now = Date.now, stableMs = 3000, offlineMs = 10000, handoffMs = 3000 }) {
+    super();
+    this.settings = settings;
+    this.now = now;
+    this.stableMs = stableMs;
+    this.offlineMs = offlineMs;
+    this.handoffMs = handoffMs;
+    this.live = new Map(); // id -> live state from check-ins
+    this.holder = null; // the one source with green
+    this.pending = null; // { id, since }: the next winner, waiting for a clean change
+    this.winner = null;
+    this.serverError = null;
+    this._last = '';
+  }
+
+  // --- input -------------------------------------------------------------
+
+  checkin(body) {
+    const t = this.now();
+    const id = body.id;
+    const name = str(body.name, 64) || id;
+    const src = this.settings.sources[id];
+    if (!src) {
+      this.settings.sources[id] = { name, enabled: true, idleWaits: false };
+      if (!this.settings.order.includes(id)) this.settings.order.push(id);
+      this.emit('settings', this.settings);
+    } else if (src.name !== name) {
+      src.name = name;
+      this.emit('settings', this.settings);
+    }
+
+    const online = body.online === true;
+    let s = this.live.get(id);
+    if (!s) {
+      s = { raw: online, rawSince: t, stable: online };
+      this.live.set(id, s);
+    } else if (s.raw !== online) {
+      s.raw = online;
+      s.rawSince = t;
+    }
+    s.lastSeen = t;
+    s.ownSwitch = body.ownSwitch === 'off' ? 'off' : 'on';
+    s.idle = body.idle === true;
+    s.showing = body.showing === true;
+    s.preview = cleanPreview(body.preview);
+
+    this.tick();
+    return {
+      light: this.holder === id ? 'green' : 'red',
+      switch: this.settings.sources[id].enabled ? 'on' : 'off',
+    };
+  }
+
+  setEnabled(id, on) {
+    const src = this.settings.sources[id];
+    if (!src || src.enabled === !!on) return;
+    src.enabled = !!on;
+    this.emit('settings', this.settings);
+    this.tick();
+  }
+
+  setOrder(ids) {
+    const known = this.settings.order;
+    const next = [...new Set(ids)].filter((id) => known.includes(id));
+    for (const id of known) if (!next.includes(id)) next.push(id);
+    if (next.join() === known.join()) return;
+    this.settings.order = next;
+    this.emit('settings', this.settings);
+    this.tick();
+  }
+
+  setServerError(code) {
+    this.serverError = code;
+    this.tick();
+  }
+
+  // --- the work ------------------------------------------------------------
+
+  reachable(s, t) {
+    return !!s && t - s.lastSeen < this.offlineMs;
+  }
+
+  tick() {
+    const t = this.now();
+    for (const s of this.live.values()) {
+      if (s.stable !== s.raw && t - s.rawSince >= this.stableMs) s.stable = s.raw;
+    }
+
+    const rows = this.settings.order.map((id) => {
+      const src = this.settings.sources[id] ?? {};
+      const s = this.live.get(id);
+      const reach = this.reachable(s, t);
+      return {
+        id,
+        kind: src.kind === 'discord' ? 'discord' : 'custom',
+        on: src.enabled !== false && (!reach || s.ownSwitch !== 'off'),
+        online: reach && s.stable,
+        idle: reach && s.idle,
+        idleWaits: !!src.idleWaits,
+      };
+    });
+    const winner = pickWinner(rows, { pin: this.settings.pin, now: t });
+    this.winner = winner;
+    const winnerIsCustom = winner && rows.find((r) => r.id === winner).kind === 'custom';
+
+    // Clean change of winner (4.3).
+    if (this.holder !== winner) {
+      this.holder = null;
+      if (winnerIsCustom) {
+        if (!this.pending || this.pending.id !== winner) {
+          this.pending = { id: winner, since: this.pending?.since ?? t };
+        }
+      } else {
+        this.pending = null;
+      }
+    }
+    if (this.pending) {
+      const othersHidden = [...this.live.entries()].every(
+        ([id, s]) => id === this.pending.id || !this.reachable(s, t) || !s.showing,
+      );
+      if (othersHidden || t - this.pending.since >= this.handoffMs) {
+        this.holder = this.pending.id;
+        this.pending = null;
+      }
+    }
+
+    const snap = this.snapshot();
+    const json = JSON.stringify(snap);
+    if (json !== this._last) {
+      this._last = json;
+      this.emit('change', snap);
+    }
+  }
+
+  statusOf(id, t) {
+    const src = this.settings.sources[id] ?? {};
+    const s = this.live.get(id);
+    const reach = this.reachable(s, t);
+    if (src.enabled === false) return 'off';
+    if (reach && s.ownSwitch === 'off') return 'ownoff';
+    if (!reach || !s.stable) return 'offline';
+    if (this.holder === id && s.showing) return 'showing';
+    return 'ready';
+  }
+
+  snapshot() {
+    const t = this.now();
+    const rows = this.settings.order.map((id, i) => {
+      const src = this.settings.sources[id] ?? {};
+      const s = this.live.get(id);
+      return {
+        id,
+        rank: i + 1,
+        name: src.name ?? id,
+        enabled: src.enabled !== false,
+        status: this.statusOf(id, t),
+        preview: this.reachable(s, t) ? s.preview : null,
+      };
+    });
+    return { winner: this.winner, holder: this.holder, rows, serverError: this.serverError };
+  }
+}
+
+module.exports = { Controller };

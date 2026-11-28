@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self'" />
+    <title>Activity Controller</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="titlebar"><span class="dot" id="discordDot"></span>Activity Controller</div>
+    <main>
+      <div id="banners"></div>
+      <h2>Now on your profile</h2>
+      <div class="now" id="now"></div>
+      <h2>Priority (drag to change)</h2>
+      <ul class="list" id="list"></ul>
+    </main>
+    <script src="../../node_modules/sortablejs/Sortable.min.js"></script>
+    <script src="common.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

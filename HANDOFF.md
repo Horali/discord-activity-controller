@@ -2,11 +2,12 @@
 
 One Windows tray app that picks which Discord activity card shows on the profile.
 It has an on/off switch for each source and a drag-and-drop priority list.
-Read `PLAN.md` first. Nothing is built yet.
+Read `PLAN.md` first. Phase 1 (the controller core) is built. Phase 0 waits for the user's test results.
 
 ## Active tasks
 
 - Plan review and first build plan: `handoffs/controller-plan.md`
+- Phase 0 + Phase 1 build: `handoffs/phase0-phase1-build.md`
 
 ## Key facts
 
@@ -32,3 +33,4 @@ Read `PLAN.md` first. Nothing is built yet.
 ## Where to look
 
 - `PLAN.md`: the design, the mockup, the open questions (section 12).
+- `README.md`: how to run and test. `docs/plans/`: build plans.

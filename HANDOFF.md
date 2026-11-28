@@ -2,8 +2,8 @@
 
 One Windows tray app that picks which Discord activity card shows on the profile.
 It has an on/off switch for each source and a drag-and-drop priority list.
-Read `PLAN.md` first. Phases 1-4 are built and run live (it starts at login).
-Phases 1-5 are built and live. Phase 0 live tests are skipped for now.
+Read `PLAN.md` first. Phases 1-5 are built and run live (it starts at login).
+Phase 0 live tests are skipped for now. All build phases in PLAN.md section 11 are done.
 
 ## Active tasks
 
@@ -36,6 +36,13 @@ Phases 1-5 are built and live. Phase 0 live tests are skipped for now.
 - Start commands live in settings (`startCommand`, `startCwd`); seeded for the 3 projects.
 - `npm install` here skips Electron's download. Fix: `node node_modules/electron/install.js`.
 - Phase 0 is skipped: run `docs/phase0-test-evening.md` if a card change looks wrong, then tune `handoffMs`.
+
+## Not checked by hand yet
+
+- A real change of winner between 2 live cards on the Discord profile (for example, close MLBB while Claude Code runs).
+- Spotify detection with Spotify playing.
+- The tray icon colors, the 8 s panel hide, a Start button click.
+- Checked live 2026-11-28: phone `/activity`, CLI pause end turns the Claude Code row on by itself.
 
 ## Related projects
 

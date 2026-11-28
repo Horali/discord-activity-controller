@@ -3,6 +3,8 @@
 // Start the app first: npx electron . --remote-debugging-port=9333
 //   node tools/ui-check.mjs <outDir> <step...>
 // Steps: shot:<name>  drag:<fromRow>:<toRow>  switch:<row>  wait:<ms>  (rows start at 1)
+//        type:<css id>:<text>  click:<css selector>
+// DAC_DEBUG_PORT sets the port (default 9333).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -13,7 +15,7 @@ if (!outDir) {
 }
 fs.mkdirSync(outDir, { recursive: true });
 
-const targets = await (await fetch('http://127.0.0.1:9333/json')).json();
+const targets = await (await fetch(`http://127.0.0.1:${process.env.DAC_DEBUG_PORT || 9333}/json`)).json();
 const page = targets.find((t) => t.type === 'page' && t.url.endsWith('index.html'));
 if (!page) throw new Error('full window not found');
 
@@ -47,6 +49,16 @@ for (const step of steps) {
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(outDir, `${a}.png`), Buffer.from(data, 'base64'));
     console.log('saved', a);
+  } else if (kind === 'type') {
+    const text = step.split(':').slice(2).join(':');
+    await evalJs(`document.getElementById(${JSON.stringify(a)}).focus()`);
+    await send('Input.insertText', { text });
+    console.log('type', a);
+  } else if (kind === 'click') {
+    const p = await center(step.slice(6));
+    await mouse('mousePressed', p.x, p.y);
+    await mouse('mouseReleased', p.x, p.y);
+    console.log('click', step.slice(6));
   } else if (kind === 'wait') {
     await sleep(Number(a));
   } else if (kind === 'switch') {

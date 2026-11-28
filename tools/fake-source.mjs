@@ -1,6 +1,7 @@
 // A fake source for tests. It acts like a project with a card.
 //   node tools/fake-source.mjs --id fake-a --name "Fake A" [--offline] [--idle] [--ownoff]
 //        [--headline ..] [--details ..] [--state ..] [--image https://..]
+//        [--url http://127.0.0.1:47401]
 // Keys (in a terminal): o = online, i = idle, s = own switch, q = quit.
 import { createControllerClient } from '../clients/controller-client.mjs';
 
@@ -48,6 +49,7 @@ function update() {
 const client = createControllerClient({
   id,
   name,
+  url: opt('url', 'http://127.0.0.1:47400'),
   getState: () => ({ ...st }),
   onLight: (light, sw) => {
     log(`light ${light}${sw ? `, switch ${sw}` : ''}`);

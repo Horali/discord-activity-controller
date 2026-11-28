@@ -1,6 +1,8 @@
 // Electron entry: tray, full window, small panel, check-in server.
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen } = require('electron');
 
 // Pin userData to the real %APPDATA% path. A sandboxed start can redirect storage.
@@ -9,9 +11,10 @@ const DATA_DIR = process.env.DAC_DATA_DIR || path.join(process.env.APPDATA, 'Dis
 app.setPath('userData', DATA_DIR);
 
 const { Controller } = require('../core/controller');
-const { loadSettings, saveSettings } = require('../core/settings');
+const { loadSettings, saveSettings, ensureDiscordDefaults } = require('../core/settings');
 const { createCheckinServer } = require('../core/server');
 const { createDiscordWatch } = require('./discord-watch');
+const { createProcessScan } = require('./process-scan');
 const { trayIcon } = require('./icons');
 
 const PANEL_MS = 8000;
@@ -46,29 +49,51 @@ function stateForUi() {
 function start() {
   app.setAppUserModelId('DiscordActivityController');
   const settings = loadSettings(SETTINGS_FILE);
+  const seeded = ensureDiscordDefaults(settings) | seedStartCommands(settings);
   controller = new Controller({ settings });
+  if (seeded) saveSettings(SETTINGS_FILE, settings);
 
   let saveTimer = null;
   controller.on('settings', () => {
+    seedStartCommands(controller.settings); // a new project row gets its start command
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => saveSettings(SETTINGS_FILE, controller.settings), 300);
   });
   controller.on('change', () => refresh());
   setInterval(() => controller.tick(), 500);
 
-  createCheckinServer({ controller })
+  // DAC_PORT is only for tests, next to a running controller.
+  createCheckinServer({ controller, port: Number(process.env.DAC_PORT) || 47400 })
     .start()
     .catch((err) => controller.setServerError(err.code || 'ERROR'));
 
-  if (app.isPackaged) {
-    app.setLoginItemSettings({ openAtLogin: settings.startAtLogin !== false, args: ['--hidden'] });
-  }
+  applyLoginItem();
 
   tray = new Tray(trayIcon('grey'));
   tray.on('click', () => openFull());
   refresh();
 
-  watch = createDiscordWatch();
+  // One process scan feeds the Discord watcher and the Discord sources.
+  let lastTasklist = '';
+  watch = createDiscordWatch({ exec: async () => lastTasklist });
+  const scan = createProcessScan();
+  scan.on('scan', ({ text, images, spotify }) => {
+    lastTasklist = text;
+    watch.check();
+    for (const [id, src] of Object.entries(controller.settings.sources)) {
+      if (src.kind !== 'discord') continue;
+      if (src.detect === 'spotify') {
+        const [artist, ...song] = (spotify || '').split(' - ');
+        controller.reportDiscord(id, {
+          online: !!spotify,
+          preview: spotify ? { headline: 'Listening to Spotify', details: song.join(' - '), state: `by ${artist}` } : null,
+        });
+      } else if (src.exe) {
+        const on = images.has(src.exe.toLowerCase());
+        controller.reportDiscord(id, { online: on, preview: on ? { headline: `Playing ${src.name}` } : null });
+      }
+    }
+  });
   watch.on('open', () => {
     discordOpen = true;
     refresh();
@@ -78,7 +103,7 @@ function start() {
     discordOpen = false;
     refresh();
   });
-  watch.start();
+  scan.start();
 
   if (!flag('--hidden')) openFull();
   if (CAPTURE_DIR) capture();
@@ -104,10 +129,71 @@ function refresh() {
         click: (item) => controller.setEnabled(r.id, item.checked),
       })),
       ...(snap.rows.length ? [{ type: 'separator' }] : []),
+      {
+        label: 'Start at login',
+        type: 'checkbox',
+        checked: controller.settings.startAtLogin !== false,
+        click: (item) => {
+          controller.settings.startAtLogin = item.checked;
+          saveSettings(SETTINGS_FILE, controller.settings);
+          applyLoginItem();
+        },
+      },
       { label: 'Open', click: () => openFull() },
       { label: 'Quit', click: () => quit() },
     ]),
   );
+}
+
+// Start at login (Windows Run key). Not for test runs with a separate data folder.
+function applyLoginItem() {
+  if (process.env.DAC_DATA_DIR || CAPTURE_DIR) return;
+  const openAtLogin = controller.settings.startAtLogin !== false;
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin, args: ['--hidden'] });
+  else app.setLoginItemSettings({ openAtLogin, path: process.execPath, args: [app.getAppPath(), '--hidden'] });
+}
+
+// Start commands for the 3 projects, added once when their start files exist.
+function seedStartCommands(settings) {
+  const startup = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+  const known = {
+    mlbb: { file: path.join(startup, 'mlbb_presence.vbs') },
+    mystar: { file: path.join(startup, 'MyStarActivity.vbs') },
+    'claude-code': { cwd: path.join(os.homedir(), 'PROJECTS', 'DiscordCustomActivity'), command: 'node src/cli.js start' },
+  };
+  let changed = false;
+  for (const [id, k] of Object.entries(known)) {
+    const src = settings.sources[id];
+    if (!src || src.startCommand) continue;
+    if (k.file && fs.existsSync(k.file)) src.startCommand = `wscript.exe "${k.file}"`;
+    else if (k.cwd && fs.existsSync(k.cwd)) Object.assign(src, { startCommand: k.command, startCwd: k.cwd });
+    else continue;
+    changed = true;
+  }
+  return changed;
+}
+
+// Runs a source's start command from the local settings file, hidden and detached.
+function startSource(id) {
+  const src = controller.settings.sources[id];
+  if (!src?.startCommand) return;
+  try {
+    spawn(src.startCommand, { shell: true, detached: true, windowsHide: true, stdio: 'ignore', cwd: src.startCwd || undefined }).unref();
+  } catch {}
+}
+
+function rowMenu(id) {
+  const row = controller.snapshot().rows.find((r) => r.id === id);
+  if (!row) return;
+  const menu = Menu.buildFromTemplate([
+    row.pinnedUntil
+      ? { label: 'Unpin', click: () => controller.setPin(null) }
+      : { label: 'Pin for 1 hour', click: () => controller.setPin(id) },
+    { label: 'Idle cards wait', type: 'checkbox', checked: row.idleWaits, click: (i) => controller.setIdleWaits(id, i.checked) },
+    { label: 'Start', enabled: row.canStart, click: () => startSource(id) },
+    ...(row.removable ? [{ type: 'separator' }, { label: 'Remove', click: () => controller.removeSource(id) }] : []),
+  ]);
+  menu.popup({ window: full });
 }
 
 function quit() {
@@ -190,6 +276,9 @@ function startPanelTimer() {
 ipcMain.handle('state:get', () => stateForUi());
 ipcMain.on('source:enable', (_e, id, on) => controller.setEnabled(String(id), !!on));
 ipcMain.on('source:order', (_e, ids) => Array.isArray(ids) && controller.setOrder(ids.map(String)));
+ipcMain.handle('source:addGame', (_e, name, exe) => controller.addGame(String(name), String(exe)));
+ipcMain.on('source:start', (_e, id) => startSource(String(id)));
+ipcMain.on('row:menu', (_e, id) => rowMenu(String(id)));
 ipcMain.on('window:openFull', () => {
   if (panel && !panel.isDestroyed()) panel.hide();
   openFull();

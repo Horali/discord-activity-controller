@@ -16,8 +16,13 @@ function cleanPreview(p) {
 }
 
 class Controller extends EventEmitter {
-  constructor({ settings, now = Date.now, stableMs = 3000, offlineMs = 10000, handoffMs = 3000 }) {
+  // twoWay(id, src): 'local' (the project reports its own switch in the check-in, the controller writes it),
+  // 'remote' (Horaya keeps it, see horaya.js) or null (no two-way switch).
+  constructor({ settings, now = Date.now, stableMs = 3000, offlineMs = 10000, handoffMs = 3000, echoMs = 60000, twoWay = () => null }) {
     super();
+    this.echoMs = echoMs;
+    this.twoWay = twoWay;
+    this.echo = new Map(); // id -> { value, until }: our own write of the project switch, on the way
     this.settings = settings;
     this.now = now;
     this.stableMs = stableMs;
@@ -67,10 +72,54 @@ class Controller extends EventEmitter {
       s.rawSince = t;
     }
     s.lastSeen = t;
-    s.ownSwitch = body.ownSwitch === 'off' ? 'off' : 'on';
+    const own = body.ownSwitch === 'off' ? 'off' : 'on';
+    const first = s.ownSwitch === undefined;
+    const changed = !first && s.ownSwitch !== own;
+    s.ownSwitch = own;
+    if (this.twoWay(id, this.settings.sources[id]) === 'local') this._followOwn(id, own === 'on', first || changed, t);
     s.idle = body.idle === true;
     s.showing = body.showing === true;
     s.preview = cleanPreview(body.preview);
+  }
+
+  // Two-way switch, "last change wins": a change of the project's own switch (a CLI pause) is the newest change,
+  // so the controller switch follows it. While our own write is on the way, the old value is not a change.
+  _followOwn(id, on, isNews, t) {
+    const echo = this.echo.get(id);
+    if (echo) {
+      if (echo.value === on || t >= echo.until) this.echo.delete(id);
+      else return; // the old value, before our write arrived
+      if (echo.value === on) return;
+    }
+    if (isNews) this.setEnabled(id, on, { from: 'project' });
+  }
+
+  // Horaya has a newer My Star switch than ours (phone /mystar or /activity).
+  adoptRemote(id, on) {
+    this.setEnabled(id, on, { from: 'project' });
+  }
+
+  // A change from the phone (Horaya /activity): { source, action, value }.
+  applyRemote(change) {
+    const id = change?.source;
+    if (typeof id !== 'string' || !this.settings.sources[id]) return false;
+    if (change.action === 'power' && ['on', 'off'].includes(change.value)) this.setEnabled(id, change.value === 'on');
+    else if (change.action === 'pin' && change.value === '1h') this.setPin(id, 1);
+    else if (change.action === 'pin' && change.value === 'off') {
+      if (this.settings.pin?.id === id) this.setPin(null);
+    } else if (change.action === 'move' && ['top', 'up', 'down'].includes(change.value)) this.moveSource(id, change.value);
+    else return false;
+    return true;
+  }
+
+  moveSource(id, where) {
+    const order = [...this.settings.order];
+    const i = order.indexOf(id);
+    if (i < 0) return;
+    order.splice(i, 1);
+    const j = where === 'top' ? 0 : where === 'up' ? Math.max(0, i - 1) : Math.min(order.length, i + 1);
+    order.splice(j, 0, id);
+    this.setOrder(order);
   }
 
   // Spotify and games: the controller watches them itself (process scan).
@@ -108,10 +157,27 @@ class Controller extends EventEmitter {
     return true;
   }
 
-  setEnabled(id, on) {
+  // from: 'user' (window, tray, phone) also writes the project's own switch ('ownwrite');
+  // 'project' only follows a change the project made itself.
+  setEnabled(id, on, { from = 'user' } = {}) {
     const src = this.settings.sources[id];
-    if (!src || src.enabled === !!on) return;
-    src.enabled = !!on;
+    if (!src) return;
+    on = !!on;
+    if (from === 'user' && this.twoWay(id, src)) {
+      const s = this.live.get(id);
+      const echo = this.echo.get(id);
+      // What the project switch will be: our last write while it is on the way, else what the project said.
+      const expected = echo ? echo.value : s?.ownSwitch !== 'off';
+      if (this.twoWay(id, src) === 'local') {
+        if (s && expected !== on) this.echo.set(id, { value: on, until: this.now() + this.echoMs });
+        if (!s || expected !== on) this.emit('ownwrite', { id, on });
+      } else if (src.enabled !== on) this.emit('ownwrite', { id, on });
+    }
+    if (src.enabled === on) {
+      this.tick();
+      return;
+    }
+    src.enabled = on;
     this.emit('settings', this.settings);
     this.tick();
   }

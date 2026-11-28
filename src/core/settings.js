@@ -15,6 +15,20 @@ function normalize(raw) {
   return s;
 }
 
+// Adds Spotify and Genshin Impact once. Returns true when it changed something.
+function ensureDiscordDefaults(settings) {
+  if (settings.discordSeeded) return false;
+  const add = (id, src) => {
+    if (settings.sources[id]) return;
+    settings.sources[id] = { enabled: true, idleWaits: false, kind: 'discord', ...src };
+    if (!settings.order.includes(id)) settings.order.push(id);
+  };
+  add('spotify', { name: 'Spotify', detect: 'spotify' });
+  add('game-genshinimpact', { name: 'Genshin Impact', detect: 'process', exe: 'GenshinImpact.exe' });
+  settings.discordSeeded = true;
+  return true;
+}
+
 function loadSettings(file) {
   let text;
   try {
@@ -40,4 +54,4 @@ function saveSettings(file, settings) {
   fs.renameSync(tmp, file);
 }
 
-module.exports = { defaultSettings, loadSettings, saveSettings };
+module.exports = { defaultSettings, loadSettings, saveSettings, ensureDiscordDefaults };

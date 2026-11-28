@@ -47,3 +47,10 @@ test('a used port gives EADDRINUSE', async (t) => {
   const second = createCheckinServer({ controller, port });
   await assert.rejects(second.start(), { code: 'EADDRINUSE' });
 });
+
+test('a check-in with a discord source id gets 409', async (t) => {
+  const { server, url, controller } = await boot();
+  t.after(() => server.stop());
+  require('../src/core/settings').ensureDiscordDefaults(controller.settings);
+  assert.equal((await post(url, body({ id: 'spotify' }))).status, 409);
+});

@@ -38,6 +38,7 @@ class Controller extends EventEmitter {
     const id = body.id;
     const name = str(body.name, 64) || id;
     const src = this.settings.sources[id];
+    if (src && src.kind === 'discord') return null; // a project may not speak for Spotify or a game
     if (!src) {
       this.settings.sources[id] = { name, enabled: true, idleWaits: false };
       if (!this.settings.order.includes(id)) this.settings.order.push(id);
@@ -47,6 +48,15 @@ class Controller extends EventEmitter {
       this.emit('settings', this.settings);
     }
 
+    this._record(id, body, t);
+    this.tick();
+    return {
+      light: this.holder === id ? 'green' : 'red',
+      switch: this.settings.sources[id].enabled ? 'on' : 'off',
+    };
+  }
+
+  _record(id, body, t) {
     const online = body.online === true;
     let s = this.live.get(id);
     if (!s) {
@@ -61,18 +71,63 @@ class Controller extends EventEmitter {
     s.idle = body.idle === true;
     s.showing = body.showing === true;
     s.preview = cleanPreview(body.preview);
+  }
 
+  // Spotify and games: the controller watches them itself (process scan).
+  reportDiscord(id, { online, preview = null }) {
+    const src = this.settings.sources[id];
+    if (!src || src.kind !== 'discord') return;
+    this._record(id, { online, preview, ownSwitch: 'on', idle: false, showing: false }, this.now());
     this.tick();
-    return {
-      light: this.holder === id ? 'green' : 'red',
-      switch: this.settings.sources[id].enabled ? 'on' : 'off',
-    };
+  }
+
+  addGame(name, exe) {
+    name = str(name, 64).trim();
+    exe = str(exe, 68).trim();
+    if (!name || !/^[\w .()-]{1,64}\.exe$/i.test(exe)) return null;
+    const lower = exe.toLowerCase();
+    const id = ('game-' + lower.replace(/\.exe$/, '').replace(/[^a-z0-9_-]/g, '')).slice(0, 32);
+    const taken = Object.values(this.settings.sources).some((s) => (s.exe || '').toLowerCase() === lower);
+    if (id === 'game-' || taken || this.settings.sources[id]) return null;
+    this.settings.sources[id] = { name, kind: 'discord', detect: 'process', exe, enabled: true, idleWaits: false };
+    this.settings.order.push(id);
+    this.emit('settings', this.settings);
+    this.tick();
+    return id;
+  }
+
+  removeSource(id) {
+    const src = this.settings.sources[id];
+    if (!src || src.detect !== 'process') return false; // only games can be removed
+    delete this.settings.sources[id];
+    this.settings.order = this.settings.order.filter((x) => x !== id);
+    this.live.delete(id);
+    if (this.settings.pin?.id === id) this.settings.pin = null;
+    this.emit('settings', this.settings);
+    this.tick();
+    return true;
   }
 
   setEnabled(id, on) {
     const src = this.settings.sources[id];
     if (!src || src.enabled === !!on) return;
     src.enabled = !!on;
+    this.emit('settings', this.settings);
+    this.tick();
+  }
+
+  // Pin: this source wins for 1 hour (PLAN.md section 9). null = unpin.
+  setPin(id, hours = 1) {
+    if (id !== null && !this.settings.sources[id]) return;
+    this.settings.pin = id === null ? null : { id, until: this.now() + hours * 3600 * 1000 };
+    this.emit('settings', this.settings);
+    this.tick();
+  }
+
+  setIdleWaits(id, on) {
+    const src = this.settings.sources[id];
+    if (!src || !!src.idleWaits === !!on) return;
+    src.idleWaits = !!on;
     this.emit('settings', this.settings);
     this.tick();
   }
@@ -100,6 +155,10 @@ class Controller extends EventEmitter {
 
   tick() {
     const t = this.now();
+    if (this.settings.pin && this.settings.pin.until <= t) {
+      this.settings.pin = null;
+      this.emit('settings', this.settings);
+    }
     for (const s of this.live.values()) {
       if (s.stable !== s.raw && t - s.rawSince >= this.stableMs) s.stable = s.raw;
     }
@@ -157,6 +216,7 @@ class Controller extends EventEmitter {
     if (src.enabled === false) return 'off';
     if (reach && s.ownSwitch === 'off') return 'ownoff';
     if (!reach || !s.stable) return 'offline';
+    if (src.kind === 'discord') return this.winner === id ? 'showing' : 'ready';
     if (this.holder === id && s.showing) return 'showing';
     return 'ready';
   }
@@ -170,7 +230,13 @@ class Controller extends EventEmitter {
         id,
         rank: i + 1,
         name: src.name ?? id,
+        kind: src.kind === 'discord' ? 'discord' : 'custom',
         enabled: src.enabled !== false,
+        idleWaits: !!src.idleWaits,
+        idle: !!(this.reachable(s, t) && s.idle),
+        pinnedUntil: this.settings.pin?.id === id ? this.settings.pin.until : null,
+        canStart: typeof src.startCommand === 'string' && src.startCommand.length > 0,
+        removable: src.detect === 'process',
         status: this.statusOf(id, t),
         preview: this.reachable(s, t) ? s.preview : null,
       };

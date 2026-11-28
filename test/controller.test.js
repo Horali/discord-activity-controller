@@ -130,3 +130,103 @@ test('change event fires with the snapshot', () => {
   ci('a');
   assert.deepEqual(seen, ['a']);
 });
+
+// --- Phase 3: Discord sources -------------------------------------------
+
+const { ensureDiscordDefaults } = require('../src/core/settings');
+
+function setupDiscord() {
+  const t = setup();
+  ensureDiscordDefaults(t.c.settings);
+  return t;
+}
+
+test('defaults add spotify and genshin once', () => {
+  const { c } = setup();
+  assert.equal(ensureDiscordDefaults(c.settings), true);
+  assert.deepEqual(c.settings.order, ['spotify', 'game-genshinimpact']);
+  c.removeSource('game-genshinimpact');
+  assert.equal(ensureDiscordDefaults(c.settings), false);
+  assert.deepEqual(c.settings.order, ['spotify']);
+});
+
+test('a discord winner shows and every custom source gets red', () => {
+  const { c, ci, status } = setupDiscord();
+  c.setOrder(['spotify', 'game-genshinimpact']);
+  ci('a', { showing: true });
+  c.reportDiscord('spotify', { online: true, preview: { headline: 'Listening to Spotify' } });
+  assert.equal(c.snapshot().winner, 'spotify');
+  assert.equal(status('spotify'), 'showing');
+  assert.equal(ci('a').light, 'red');
+});
+
+test('spotify off never wins', () => {
+  const { c, ci } = setupDiscord();
+  c.setOrder(['spotify']);
+  c.reportDiscord('spotify', { online: true });
+  c.setEnabled('spotify', false);
+  assert.equal(ci('a').light, 'green');
+});
+
+test('a short spotify pause does not change the winner', () => {
+  const { c, advance } = setupDiscord();
+  c.reportDiscord('spotify', { online: true });
+  advance(1000);
+  c.reportDiscord('spotify', { online: false });
+  advance(2000);
+  c.reportDiscord('spotify', { online: true });
+  assert.equal(c.snapshot().winner, 'spotify');
+});
+
+test('a project cannot check in as a discord source', () => {
+  const { c } = setupDiscord();
+  assert.equal(c.checkin({ id: 'spotify', online: true }), null);
+  assert.equal(c.settings.sources.spotify.kind, 'discord');
+});
+
+test('add game: good name, duplicate and bad exe', () => {
+  const { c } = setup();
+  assert.equal(c.addGame('Honkai Star Rail', 'StarRail.exe'), 'game-starrail');
+  assert.equal(c.addGame('Again', 'starrail.EXE'), null);
+  assert.equal(c.addGame('Bad', 'evil.bat'), null);
+  assert.equal(c.addGame('', 'x.exe'), null);
+  assert.equal(c.addGame('Bad', '../x.exe'), null);
+  assert.deepEqual(c.settings.order, ['game-starrail']);
+  assert.equal(c.removeSource('game-starrail'), true);
+  assert.equal(c.removeSource('nope'), false);
+});
+
+// --- Phase 4: extras -----------------------------------------------------
+
+test('pin wins for one hour, then the normal order comes back', () => {
+  const { c, ci, advance } = setup();
+  ci('a');
+  ci('b');
+  c.setPin('b');
+  assert.equal(c.snapshot().winner, 'b');
+  assert.ok(c.snapshot().rows.find((r) => r.id === 'b').pinnedUntil > 0);
+  advance(3600 * 1000);
+  ci('a');
+  ci('b');
+  assert.equal(c.settings.pin, null);
+  assert.equal(c.snapshot().winner, 'a');
+});
+
+test('unpin stops the pin early', () => {
+  const { c, ci } = setup();
+  ci('a');
+  ci('b');
+  c.setPin('b');
+  c.setPin(null);
+  assert.equal(c.snapshot().winner, 'a');
+});
+
+test('idle cards wait moves an idle source down', () => {
+  const { c, ci } = setup();
+  ci('a', { idle: true });
+  ci('b');
+  assert.equal(c.snapshot().winner, 'a');
+  c.setIdleWaits('a', true);
+  assert.equal(c.snapshot().winner, 'b');
+  assert.equal(c.snapshot().rows[0].idleWaits, true);
+});

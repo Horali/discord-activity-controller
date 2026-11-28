@@ -41,7 +41,9 @@ function createCheckinServer({ controller, host = '127.0.0.1', port = 47400 }) {
         return send(res, 400, { error: 'bad id' });
       }
       try {
-        send(res, 200, controller.checkin(body));
+        const ans = controller.checkin(body);
+        if (!ans) return send(res, 409, { error: 'this id belongs to a discord source' });
+        send(res, 200, ans);
       } catch (err) {
         send(res, 500, { error: 'internal' });
       }

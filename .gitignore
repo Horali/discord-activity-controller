@@ -1,0 +1,15 @@
+# dependencies and builds
+node_modules/
+dist/
+out/
+.venv/
+__pycache__/
+
+# secrets and local settings
+.env
+*.local.json
+
+# logs, screenshots and media
+*.log
+screenshots/
+*.mp4

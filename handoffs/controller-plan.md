@@ -1,6 +1,6 @@
 Status: waiting
-Needs user: question 1 in PLAN.md section 12 (full window, small panel or tray only when Discord opens)
-Updated: 2026-11-28 07:25
+Needs user: no (plan complete; build starts in a fresh session)
+Updated: 2026-11-28 07:35
 Agent: Claude desktop app (Code tab), Opus 5.5, first planning thread
 Touches: none yet (later: DiscordCustomActivity, MyStarActivity, MlbbCustomActivity, DiscordBot/Horaya-Bot)
 
@@ -14,13 +14,11 @@ The highest source that is on and online shows. All others hide.
 ## Current state
 
 - PLAN.md draft 2 has the user's answers (section 12) and the extras (section 9). No code.
-- Only question 1 is open: what opens when Discord opens.
+- All questions answered. When Discord opens: the small panel that hides after 8 seconds.
 
 ## Next steps
 
-1. Get the answer to question 1. Update PLAN.md sections 6 and 12.
-2. Get the user's approval of PLAN.md.
-3. Write the build plan for Phase 0 and Phase 1 (superpowers:writing-plans).
+1. Write the build plan for Phase 0 and Phase 1 (superpowers:writing-plans).
 4. Run Phase 0 (the Discord test script) in a fresh session.
 
 ## Open problems

@@ -1,6 +1,6 @@
-Status: waiting
-Needs user: yes. Run the Phase 0 test evening (docs/phase0-test-evening.md) and give the results.
-Updated: 2026-11-28 13:15
+Status: done
+Needs user: no
+Updated: 2026-11-28 13:25
 Agent: Claude desktop app (Code tab), Opus 5.5, side session "Phase 0 + 1 build"
 
 ## Goal and why
@@ -11,14 +11,13 @@ Phase 1: the controller core runs with fake sources.
 ## Current state
 
 - Build plan: `docs/plans/2026-11-28-phase0-phase1.md`.
-- Phase 0: script `tools/phase0/rpc-test.mjs` and steps `docs/phase0-test-evening.md` are done. `docs/phase0-results.md` is empty: the user did not test yet.
+- Phase 0: script `tools/phase0/rpc-test.mjs` and steps `docs/phase0-test-evening.md` are done. The user skipped the live tests for now. The defaults stay (3 s wait).
 - Phase 1: done and pushed. 29 tests pass (`npm test`). Tried live with 2 fake sources: drag, switch, clean change and offline all work. Screenshots in `screenshots/` (git-ignored).
 
 ## Next steps
 
-1. Get the Phase 0 results from the user. Write them in `docs/phase0-results.md`. Do not guess.
-2. If the results change timings (the 3 s handoff wait), change `handoffMs` in `src/core/controller.js`.
-3. Then Phase 2 (connect My Star first) in a fresh session.
+1. Phase 2 (connect My Star first) in a fresh session.
+2. Later, if a card change looks wrong: run the Phase 0 tests, then tune `handoffMs` in `src/core/controller.js`.
 
 ## Open problems
 

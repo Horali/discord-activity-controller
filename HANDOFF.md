@@ -2,7 +2,7 @@
 
 One Windows tray app that picks which Discord activity card shows on the profile.
 It has an on/off switch for each source and a drag-and-drop priority list.
-Read `PLAN.md` first. Phase 1 (the controller core) is built. Phase 0 waits for the user's test results.
+Read `PLAN.md` first. Phase 1 (the controller core) is built. Phase 0 live tests are skipped for now. Next: Phase 2.
 
 ## Active tasks
 

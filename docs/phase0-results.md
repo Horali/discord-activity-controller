@@ -1,6 +1,7 @@
 # Phase 0: results
 
-Status: waiting for the user's test evening. The steps are in `docs/phase0-test-evening.md`.
+Status: skipped for now (user choice, 2026-11-28). The controller uses the plan's defaults (3 s wait).
+The steps are in `docs/phase0-test-evening.md`. Run them later if a card change looks wrong.
 Only the user writes these results. Do not guess them.
 
 | Test | Status line | Profile | Member list | Notes |

@@ -3,7 +3,7 @@
 One Windows tray app that picks which Discord activity card shows on the profile.
 It has an on/off switch for each source and a drag-and-drop priority list.
 Read `PLAN.md` first. Phases 1-4 are built and run live (it starts at login).
-Phase 0 live tests are skipped for now. Next: Phase 5 (phone control, two-way switches).
+Phase 0 live tests are skipped for now. Phase 5 (phone control, two-way switches) is built; it waits for the Horaya deploy.
 
 ## Active tasks
 
@@ -22,7 +22,8 @@ Phase 0 live tests are skipped for now. Next: Phase 5 (phone control, two-way sw
 - The first check-in sets a source's online state at once. Later changes need 3 s stable.
 - The server refuses requests with an `Origin` header (web pages) and non-JSON bodies.
 - Lights in the projects: `wait` (no answer yet) and `red` hide the card; `green` and `none` (no controller) show it.
-- The controller switch does not write a project's own switch yet (CLI pause, Horaya). Two-way sync is Phase 5.
+- Two-way switches (Phase 5): only sources with `switchWrite`. "Last change wins"; see the Phase 5 task file.
+- Phone control needs `%APPDATA%\DiscordActivityController\horaya.json` (never in git). Without it, no sync.
 - Start at login: Run key with electron.exe + the repo path + `--hidden` (not packaged). Not set when `DAC_DATA_DIR` is set.
 - Test runs next to the live app: set `DAC_DATA_DIR`, `DAC_PORT=47401`, `DAC_DEBUG_PORT` and use `--url` on fake sources.
 - Discord sources: one `tasklist` scan every 3 s. Spotify is online when its window title is `<artist> - <song>`.

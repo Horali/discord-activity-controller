@@ -1,34 +1,50 @@
 Status: waiting
-Needs user: yes. Start Phase 5 in a fresh session (it changes the Horaya bot and needs a deploy).
-Updated: 2026-11-28 14:55
-Agent: Claude desktop app (Code tab), Opus 5.5, side session "Phase 0 + 1 build"
-Touches: DiscordBot (Horaya-Bot), MyStarActivity
+Needs user: yes. Approve the Horaya push + Wispbyte restart, and add ACTIVITY_SECRET to the host .env.
+Updated: 2026-11-28 14:05
+Agent: Claude desktop app (Code tab), Opus 5.5, side session "Phase 5 phone control"
+Touches: DiscordBot (Horaya-Bot)
 
 ## Goal and why
 
 Phone control (PLAN.md 9.1): Horaya `/activity` shows the list and changes it.
-Two-way switches (PLAN.md 5): the controller switch also sets the project's own switch (Horaya My Star "set" call, claude-rpc pause file).
+Two-way switches (PLAN.md 5): the controller switch also sets the project's own switch.
+Plan: `docs/plans/2026-11-28-phase5-phone-control.md`.
 
 ## Current state
 
-- Phases 1-4 are built, tested and live. Phase 0 live tests are skipped for now.
-- The controller runs from source and starts at login (Run key `DiscordActivityController`, `--hidden`). The tray has a "Start at login" check item.
-- Live 2026-11-28: MLBB shows. My Star (Horaya off) and Claude Code (CLI pause until 15:15) show "Own switch off". Spotify and Genshin are in the list.
-- Screenshots: `screenshots/phase2-live.jpg`, `phase4-live.jpg`, `phase4-row-menu.jpg` (git-ignored).
+- Built and tested (59 Node tests, 15 pytest). Controller commits pushed to `main`.
+- Horaya: 4 commits on local `main`, NOT pushed (a push + Restart is a deploy). `activity.py`, `POST /mystar`, `HANDOFF.md`.
+- Live controller restarted with the new code at 13:55. `horaya.json` is written in `%APPDATA%\DiscordActivityController`
+  (url from MyStarActivity `.env`, new `activityKey`, `mystarKey` = MYSTAR_SECRET). Sync gets 404 until the deploy.
+- Live check done: the CLI pause (until 15:15) turned the Claude Code row off; the controller did not resume it.
+- Test instance check done: the switch wrote and removed the claude-rpc pause file (own TEMP folder).
+- Local HTTP check done: real Horaya modules on Flask + controller core: list, queue, apply, My Star both ways.
 
 ## Next steps
 
-1. Fresh session: write the Phase 5 plan (superpowers:writing-plans) from PLAN.md 5 and 9.1.
-2. Horaya: new web route for the controller list (secret key), `/activity` command, My Star "set" call. Read the `C:\Users\child\PROJECTS\DiscordBot` handoff first (`mystar.py`).
-3. Controller: send the list every 15 s, collect waiting changes, apply them.
-4. Two-way switch with "last change wins" (do not undo a CLI pause by accident).
+1. The user copies `activityKey` from `horaya.json` into the Wispbyte `.env` as `ACTIVITY_SECRET`.
+2. With the user's OK: `git push` in `C:\Users\child\PROJECTS\DiscordBot`, then Restart on Wispbyte.
+3. Check `controller.log`: no more "sync failed". Phone: `/activity`, `source:mlbb power:off` then `on`, `pin:1h`, `move:up`.
+4. Controller window: My Star off, then `/mystar` on the phone shows off. `/mystar power:on` turns the row on.
+5. Then: Status done, move lessons to HANDOFF, delete this file, remove the pointer in DiscordBot HANDOFF.
 
 ## Open problems
 
-- Not watched yet: a real change of winner between 2 live cards (after the 15:15 pause ends, close MLBB).
-- Spotify detection reads the window title; not tested with Spotify playing.
-- Not tested by hand: the tray icon colors, the 8 s panel hide, a Start button click.
+- Not watched yet: a real change of winner between 2 live cards.
+- Spotify detection not tested with Spotify playing.
+
+## Decisions and lessons (keep)
+
+- Two-way only for sources with `switchWrite` (claude-code: CLI commands, mystar: `horaya`). MLBB has no own switch,
+  so first-sight adoption would undo a controller "off" there.
+- claude-code ('local'): first check-in and later changes of `ownSwitch` win; 60 s echo window after our write.
+  A second fast flip compares to the last written value, not the old project value.
+- mystar ('remote'): Horaya's `at` (server ms of the last power change) decides; the check-in value is not used.
+  A failed set is sent again on the next sync. `/activity` My Star power sets Horaya at once (works when PC is off).
+- Horaya offline = no sync for 45 s; then `/activity` changes nothing (except My Star power). Changes expire in 120 s.
+- claude-rpc pause file is `%TEMP%\claude-rpc\pause.json`; a test instance with its own TEMP is safe.
 
 ## Where to look
 
-- `docs/plans/` (all phase plans), `src/main/main.js` (scan, row menu, start commands, login item).
+- `src/core/horaya.js`, `src/core/controller.js` (`_followOwn`, `setEnabled`, `applyRemote`), `src/main/main.js`.
+- Horaya: `activity.py`, `mystar.py`, `tests/`.

@@ -2,12 +2,12 @@
 
 One Windows tray app that picks which Discord activity card shows on the profile.
 It has an on/off switch for each source and a drag-and-drop priority list.
-Read `PLAN.md` first. Phase 1 (controller core) and Phase 2 (projects check in) are built.
-Phase 0 live tests are skipped for now. Next: a live run with all 3 projects, then Phase 3.
+Read `PLAN.md` first. Phases 1-4 are built and run live (it starts at login).
+Phase 0 live tests are skipped for now. Next: Phase 5 (phone control, two-way switches).
 
 ## Active tasks
 
-- Phase 2, connect the projects: `handoffs/phase2-connect-projects.md`
+- Phase 5, phone control: `handoffs/phase5-phone-control.md`
 
 ## Key facts
 
@@ -23,7 +23,10 @@ Phase 0 live tests are skipped for now. Next: a live run with all 3 projects, th
 - The server refuses requests with an `Origin` header (web pages) and non-JSON bodies.
 - Lights in the projects: `wait` (no answer yet) and `red` hide the card; `green` and `none` (no controller) show it.
 - The controller switch does not write a project's own switch yet (CLI pause, Horaya). Two-way sync is Phase 5.
-- Start at login is set only when the app is packaged. `DAC_DATA_DIR` is a test-only settings folder.
+- Start at login: Run key with electron.exe + the repo path + `--hidden` (not packaged). Not set when `DAC_DATA_DIR` is set.
+- Test runs next to the live app: set `DAC_DATA_DIR`, `DAC_PORT=47401`, `DAC_DEBUG_PORT` and use `--url` on fake sources.
+- Discord sources: one `tasklist` scan every 3 s. Spotify is online when its window title is `<artist> - <song>`.
+- Start commands live in settings (`startCommand`, `startCwd`); seeded for the 3 projects.
 - `npm install` here skips Electron's download. Fix: `node node_modules/electron/install.js`.
 - Phase 0 is skipped: run `docs/phase0-test-evening.md` if a card change looks wrong, then tune `handoffMs`.
 

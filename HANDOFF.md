@@ -31,6 +31,11 @@ Phase 0 live tests are skipped for now. All build phases in PLAN.md section 11 a
 - Horaya deploy: Wispbyte server `horaya-backup` (it is the main bot). Push, then Restart. Secrets only in its `.env`.
 - Phone control needs `%APPDATA%\DiscordActivityController\horaya.json` (never in git). Without it, no sync.
 - Start at login: Run key with electron.exe + the repo path + `--hidden` (not packaged). Not set when `DAC_DATA_DIR` is set.
+- The Claude desktop app is an MSIX package (`Claude_pzs8sxrjxfjjc`). Programs it starts get a private copy
+  of HKCU\Software and AppData (`%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache`). The login entry
+  and data written from a Claude session never reach Windows. Start the live app only with
+  `tools\start-live.ps1` (WMI, real registry and AppData). To read real files, run commands through WMI too.
+  Fixed 2026-11-29: real Run key added, data copied to the real `%APPDATA%` and `%LOCALAPPDATA%\mlbb_presence`.
 - Test runs next to the live app: set `DAC_DATA_DIR`, `DAC_PORT=47401`, `DAC_DEBUG_PORT` and use `--url` on fake sources.
 - Discord sources: one `tasklist` scan every 3 s. Spotify is online when its window title is `<artist> - <song>`.
 - Start commands live in settings (`startCommand`, `startCwd`); seeded for the 3 projects.

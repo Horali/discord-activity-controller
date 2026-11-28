@@ -1,6 +1,6 @@
 # Discord Activity Controller: plan (draft 2)
 
-Status: plan with your answers (section 12). One question is open. Nothing is built yet.
+Status: plan complete, all questions answered (section 12). Nothing is built yet.
 Updated: 2026-11-28
 
 ## 1. The problem
@@ -206,8 +206,8 @@ Status words:
 
 - Discord cannot start other programs. So the app starts at Windows login, hidden in the tray, and waits for `Discord.exe`.
 - When Discord opens, the app opens a small panel near the tray.
-  The panel hides again after 8 seconds if you do not touch it.
-  A full window every time Discord opens can get annoying. See question 1.
+  The panel hides again after 8 seconds if you do not touch it (your choice, question 1).
+  A click on the panel opens the full window.
 
 ## 7. The check-in (how a project talks to the controller)
 
@@ -326,7 +326,7 @@ This phase changes the Horaya repo (`C:\Users\child\PROJECTS\DiscordBot`, GitHub
 
 ## 12. Your answers
 
-1. **When Discord opens:** still open. The 3 choices are below this list.
+1. **When Discord opens:** the small panel (see the choices below this list).
 2. **My Star:** keep `/mystar` on the phone. Two-way through Horaya (section 5).
 3. **Spotify and games:** "off = never wins" is OK. The network-log idea is not safe (section 3.1).
 4. **When nothing is online:** show nothing. A default card comes later.

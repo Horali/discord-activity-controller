@@ -32,10 +32,8 @@ Phase 0 live tests are skipped for now. All build phases in PLAN.md section 11 a
 - claude-rpc pause file: `%TEMP%\claude-rpc\pause.json`. A test instance with its own TEMP does not touch it.
 - Horaya deploy: Wispbyte server `horaya-backup` (it is the main bot). Push, then Restart. Secrets only in its `.env`.
 - Phone control needs `%APPDATA%\DiscordActivityController\horaya.json` (never in git). Without it, no sync.
-- 2026-11-29: Wispbyte incident, Romania servers on a temporary network. Horaya's new address is
-  `143.20.185.206:14797` (set in the real `horaya.json`; the old one was `78.154.103.20:14797`).
-  Only game ports accept incoming connections, so the sync times out until Wispbyte opens the port.
-  If the old IP comes back, change `url` back and restart with `tools\start-live.ps1`.
+- Horaya address: `78.154.103.20:14797` (in the real `horaya.json`). During the 2026-11-29 Wispbyte incident it was
+  `143.20.185.206:14797` for a day. If the sync times out, check the address on the Wispbyte panel first.
 - Start at login: Run key with electron.exe + the repo path + `--hidden` (not packaged). Not set when `DAC_DATA_DIR` is set.
 - The Claude desktop app is an MSIX package (`Claude_pzs8sxrjxfjjc`). Programs it starts get a private copy
   of HKCU\Software and AppData (`%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache`). The login entry
@@ -53,7 +51,7 @@ Phase 0 live tests are skipped for now. All build phases in PLAN.md section 11 a
 - A real change of winner between 2 live cards on the Discord profile (for example, close MLBB while Claude Code runs).
 - Spotify detection with Spotify playing.
 - The tray icon colors, the 8 s panel hide, a Start button click.
-- `/activity window:open|close` from the phone (needs the Horaya deploy and a working sync).
+- `/activity window:open|close` from the phone (deployed 2026-11-30, not tried from Discord yet).
 - Checked live 2026-11-28: phone `/activity`, CLI pause end turns the Claude Code row on by itself.
 
 ## Related projects

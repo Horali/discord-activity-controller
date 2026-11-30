@@ -23,6 +23,8 @@ Phase 0 live tests are skipped for now. All build phases in PLAN.md section 11 a
 - The server refuses requests with an `Origin` header (web pages) and non-JSON bodies.
 - Lights in the projects: `wait` (no answer yet) and `red` hide the card; `green` and `none` (no controller) show it.
 - Phone: Horaya `/activity` (repo DiscordBot, `activity.py`). Sync every 15 s; Horaya says offline after 45 s.
+- `/activity window:open|close`: change with source `_app`, goes to `onWindow` in `horaya.js`. Close only hides
+  the window (the app stays in the tray, so "open" still works). The app starts `--hidden`: tray icon only.
 - Two-way switches only for sources with `switchWrite` (claude-code: CLI `pause 8760h`/`resume`, mystar: `horaya`).
   MLBB has no own switch: adopting its "on" would undo a controller "off".
 - claude-code: a change of `ownSwitch` in the check-in wins; 60 s echo window after our own write.
@@ -51,6 +53,7 @@ Phase 0 live tests are skipped for now. All build phases in PLAN.md section 11 a
 - A real change of winner between 2 live cards on the Discord profile (for example, close MLBB while Claude Code runs).
 - Spotify detection with Spotify playing.
 - The tray icon colors, the 8 s panel hide, a Start button click.
+- `/activity window:open|close` from the phone (needs the Horaya deploy and a working sync).
 - Checked live 2026-11-28: phone `/activity`, CLI pause end turns the Claude Code row on by itself.
 
 ## Related projects

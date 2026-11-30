@@ -85,3 +85,19 @@ test('a failed my star write is sent again on the next sync', async () => {
   await sync.syncNow();
   assert.equal(c.settings.sources.mystar.enabled, true); // 400 < 500: still not adopted
 });
+
+test('a window change goes to onWindow, not to the controller', async () => {
+  const c = new Controller({ settings: defaultSettings(), twoWay: () => null });
+  const seen = [];
+  const fetch = async () => ({
+    ok: true,
+    json: async () => ({ changes: [
+      { source: '_app', action: 'window', value: 'open' },
+      { source: '_app', action: 'window', value: 'shake' },
+      { source: '_app', action: 'power', value: 'off' },
+    ] }),
+  });
+  const sync = createHorayaSync({ config, controller: c, getState: () => c.snapshot(), fetch, onWindow: (v) => seen.push(v) });
+  assert.equal(await sync.syncNow(), 0);
+  assert.deepEqual(seen, ['open']);
+});

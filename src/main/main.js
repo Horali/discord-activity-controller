@@ -80,7 +80,7 @@ function start() {
 
   // Phone control through Horaya (only with horaya.json).
   if (horayaConfig) {
-    horaya = createHorayaSync({ config: horayaConfig, controller, getState: stateForUi, log: logLine });
+    horaya = createHorayaSync({ config: horayaConfig, controller, getState: stateForUi, log: logLine, onWindow: remoteWindow });
     horaya.start();
   }
 
@@ -272,6 +272,14 @@ const webPreferences = {
   nodeIntegration: false,
   sandbox: true,
 };
+
+// /activity window:open|close from the phone. Close only hides the window: the app stays in the tray,
+// so the next "open" can still reach it.
+function remoteWindow(value) {
+  logLine(`phone: window ${value}`);
+  if (value === 'open') openFull();
+  else if (full && !full.isDestroyed()) full.hide();
+}
 
 function openFull() {
   if (full && !full.isDestroyed()) {

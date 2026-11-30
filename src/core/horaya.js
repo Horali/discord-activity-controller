@@ -1,6 +1,8 @@
 // Phone control through the Horaya bot (PLAN.md 9.1). No Electron here.
 // Every 15 s: POST <url>/activity/sync with the list. The answer has the changes from /activity
-// and Horaya's My Star switch. setMystar(on) is the My Star "set" call (POST <url>/mystar).
+// and Horaya's My Star switch. A change with source '_app' and action 'window' (open | close)
+// goes to onWindow(value), not to the controller.
+// setMystar(on) is the My Star "set" call (POST <url>/mystar).
 
 // Reads horaya.json: { url, activityKey, mystarKey }. Returns null when it is missing or wrong.
 function readHorayaConfig(text) {
@@ -36,6 +38,7 @@ function createHorayaSync({
   intervalMs = 15000,
   timeoutMs = 8000,
   mystarId = 'mystar',
+  onWindow = () => {},
   log = () => {},
 }) {
   let timer = null;
@@ -77,7 +80,11 @@ function createHorayaSync({
       status.lastSync = Date.now();
       const changes = Array.isArray(ans?.changes) ? ans.changes : [];
       let applied = 0;
-      for (const ch of changes) if (controller.applyRemote(ch)) applied++;
+      for (const ch of changes) {
+        if (ch?.source === '_app') {
+          if (ch.action === 'window' && ['open', 'close'].includes(ch.value)) onWindow(ch.value);
+        } else if (controller.applyRemote(ch)) applied++;
+      }
 
       if (pendingMystar !== null) await flushMystar();
       else if (ans?.mystar && typeof ans.mystar.on === 'boolean' && Number.isFinite(ans.mystar.at)) {
